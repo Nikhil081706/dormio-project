@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dormio – Admin Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="#">Dashboard</a></li>
+        <li><a href="#">Students</a></li>
+        <li><a href="#">Rooms</a></li>
+        <li><a href="#">Staff</a></li>
+        <li><a href="#">Parents</a></li>
+        <li><a href="#">Attendance</a></li>
+        <li><a href="#">Leave Requests</a></li>
+        <li><a href="#">Complaints</a></li> <!-- Added Complaints in Sidebar -->
+    </ul>
+</div>
+
+<!-- Main Content -->
+<div class="main-content">
+    <header>
+        <h1>Welcome, Admin</h1>
+        <div class="profile">Admin</div>
+    </header>
+
+    <!-- Stats Cards -->
+    <div class="cards">
+        <div class="card">
+            <h3>Total Students</h3>
+            <p>120</p>
+        </div>
+        <div class="card">
+            <h3>Vacant Rooms</h3>
+            <p>12</p>
+        </div>
+        <div class="card">
+            <h3>Staff</h3>
+            <p>15</p>
+        </div>
+        <div class="card">
+            <h3>Pending Leaves</h3>
+            <p>5</p>
+        </div>
+        <div class="card">
+            <h3>Student Complaints</h3>
+            <p>3 Pending</p>
+        </div>
+    </div>
+
+    <!-- Attendance Table -->
+    <section>
+        <h2>Room-wise Attendance</h2>
+        <table>
+            <tr>
+                <th>Room No</th><th>Total Students</th><th>Present</th><th>Absent</th><th>Action</th>
+            </tr>
+            <tr>
+                <td>101</td><td>4</td><td class="present">3</td><td class="absent">1</td>
+                <td><button>Take Attendance</button></td>
+            </tr>
+            <tr>
+                <td>102</td><td>3</td><td class="present">3</td><td class="absent">0</td>
+                <td><button>Take Attendance</button></td>
+            </tr>
+        </table>
+    </section>
+
+    <!-- Leave Requests Table -->
+    <section>
+        <h2>Advisor-approved Leave Requests</h2>
+        <table>
+            <tr>
+                <th>Student Name</th><th>Room No</th><th>From</th><th>To</th><th>Advisor Comment</th><th>Action</th>
+            </tr>
+            <tr>
+                <td>Vijay R</td><td>101</td><td>27-Nov</td><td>28-Nov</td>
+                <td class="pending">Approved by Advisor</td>
+                <td>
+                    <button>Approve</button>
+                    <button>Reject</button>
+                </td>
+            </tr>
+        </table>
+    </section>
+
+    <!-- Complaints Table -->
+    <section>
+        <h2>Student Complaints</h2>
+        <table>
+            <tr>
+                <th>Date</th><th>Student</th><th>Issue</th><th>Status</th><th>Action</th>
+            </tr>
+            <tr>
+                <td>25-Nov</td><td>Vijay R</td><td>Room maintenance</td><td class="pending">Pending</td>
+                <td>
+                    <button onclick="resolveComplaint(this)">Resolve</button>
+                    <button onclick="rejectComplaint(this)">Reject</button>
+                </td>
+            </tr>
+            <tr>
+                <td>26-Nov</td><td>Ravi K</td><td>Mess food quality</td><td class="pending">Pending</td>
+                <td>
+                    <button onclick="resolveComplaint(this)">Resolve</button>
+                    <button onclick="rejectComplaint(this)">Reject</button>
+                </td>
+            </tr>
+        </table>
+    </section>
+</div>
+
+<script>
+// Example functions to update complaint status
+function resolveComplaint(btn) {
+    const row = btn.closest("tr");
+    row.querySelector("td:nth-child(4)").innerText = "Resolved";
+    alert("Complaint marked as Resolved");
+}
+
+function rejectComplaint(btn) {
+    const row = btn.closest("tr");
+    row.querySelector("td:nth-child(4)").innerText = "Rejected";
+    alert("Complaint marked as Rejected");
+}
+</script>
+
+</body>
+</html>
