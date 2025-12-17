@@ -1,0 +1,94 @@
+=<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Manage Parents</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ===== SIDEBAR ===== -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="manage-students.html" class="menu-btn">Manage Students</a></li>
+        <li><a href="manage-parents.html" class="menu-btn active">Manage Parents</a></li>
+        <li><a href="reports.html" class="menu-btn">Reports</a></li>
+        <li><a href="attendance.html" class="menu-btn">Attendance</a></li>
+        <li><a href="complaints.html" class="menu-btn">Complaints</a></li>
+        <li><a href="outing.html" class="menu-btn">Outing</a></li>
+        <li><a href="#" class="menu-btn" onclick="logout()">Logout</a></li>
+    </ul>
+</div>
+
+<div class="main-content">
+    <header>
+        <h1>Manage Parents</h1>
+    </header>
+
+    <table border="1" width="100%" cellpadding="10">
+        <thead>
+            <tr>
+                <th>Parent Name</th>
+                <th>Phone</th>
+                <th>Students Linked</th>
+            </tr>
+        </thead>
+        <tbody id="parent-table"></tbody>
+    </table>
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+function logout() {
+    localStorage.removeItem("userID");
+    window.location.href = "index.html";
+}
+
+// Load all parents and students
+db.ref("parents").once("value").then(parentSnap => {
+    const parents = parentSnap.exists() ? parentSnap.val() : {};
+
+    db.ref("students").once("value").then(studentSnap => {
+        const students = studentSnap.exists() ? studentSnap.val() : {};
+        const parentMap = {}; // parentID -> [studentNames]
+        const phoneMap = {};  // parentID -> parentPhone (from student)
+
+        // Build mapping from student records
+        Object.values(students).forEach(s => {
+            const pid = s.parentId;
+            const pPhone = s.parentPhone; // phone stored in student folder
+            if (!pid) return;
+
+            if (!parentMap[pid]) parentMap[pid] = [];
+            parentMap[pid].push(s.name || "—");
+
+            // Store phone once (take the first student's phone)
+            if (!phoneMap[pid] && pPhone) phoneMap[pid] = pPhone;
+        });
+
+        const body = document.getElementById("parent-table");
+        body.innerHTML = "";
+
+        Object.entries(parents).forEach(([pid, p]) => {
+            const linkedStudents = parentMap[pid] || [];
+            const phone = phoneMap[pid] || "—";
+            body.innerHTML += `
+                <tr>
+                    <td>${p.name || "—"}</td>
+                    <td>${phone}</td>
+                    <td>${linkedStudents.length ? linkedStudents.join(", ") : "None"}</td>
+                </tr>
+            `;
+        });
+    });
+});
+</script>
+
+</body>
+</html>

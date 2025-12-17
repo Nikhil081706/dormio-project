@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Outing</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ===== SIDEBAR ===== -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="manage-students.html" class="menu-btn">Manage Students</a></li>
+        <li><a href="manage-parents.html" class="menu-btn">Manage Parents</a></li>
+        <li><a href="reports.html" class="menu-btn">Reports</a></li>
+        <li><a href="attendance.html" class="menu-btn">Attendance</a></li>
+        <li><a href="complaints.html" class="menu-btn">Complaints</a></li>
+        <li><a href="outing.html" class="menu-btn active">Outing</a></li>
+        <li><a href="#" onclick="logout()" class="menu-btn">Logout</a></li>
+    </ul>
+</div>
+
+<!-- ===== MAIN CONTENT ===== -->
+<div class="main-content">
+<header>
+    <h1>Outing Requests</h1>
+</header>
+
+<table width="100%">
+<thead>
+<tr>
+    <th>Student Name</th>
+    <th>Reason</th>
+    <th>Out Time</th>
+    <th>In Time</th>
+    <th>Status</th>
+</tr>
+</thead>
+<tbody id="outingBody"></tbody>
+</table>
+</div>
+
+<!-- ===== FIREBASE ===== -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+function logout() {
+    localStorage.removeItem("userID");
+    window.location.href = "index.html";
+}
+
+const body = document.getElementById("outingBody");
+
+db.ref("outings").once("value").then(outSnap => {
+    if (!outSnap.exists()) {
+        body.innerHTML = `<tr><td colspan="5">No outing requests</td></tr>`;
+        return;
+    }
+
+    db.ref("students").once("value").then(studentsSnap => {
+        const students = studentsSnap.val() || {};
+
+        Object.entries(outSnap.val()).forEach(([sid, records]) => {
+            Object.entries(records).forEach(([oid, o]) => {
+                body.innerHTML += `
+                <tr>
+                    <td>${students[sid]?.name || "Unknown"}</td>
+                    <td>${o.reason}</td>
+                    <td>${o.outTime}</td>
+                    <td>${o.inTime || "-"}</td>
+                    <td>
+                        <select onchange="updateOuting('${sid}','${oid}',this.value)">
+                            <option ${o.status==="Pending"?"selected":""}>Pending</option>
+                            <option ${o.status==="Approved"?"selected":""}>Approved</option>
+                            <option ${o.status==="Rejected"?"selected":""}>Rejected</option>
+                        </select>
+                    </td>
+                </tr>`;
+            });
+        });
+    });
+});
+
+function updateOuting(studentId, outingId, status) {
+    db.ref(`outings/${studentId}/${outingId}`).update({ status });
+}
+</script>
+
+</body>
+</html>

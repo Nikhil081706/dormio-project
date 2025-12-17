@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Admin Dashboard</title>
+<link rel="stylesheet" href="css/style.css">
+<meta http-equiv="Cache-Control" content="no-store">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+</head>
+<body>
+
+<!-- ===== LOGIN PROTECTION ===== -->
+<script>
+(function() {
+    if (!localStorage.getItem("userID")) {
+        window.location.replace("index.html");
+    }
+})();
+</script>
+
+<!-- ===== SIDEBAR ===== -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="manage-students.html" class="menu-btn">Manage Students</a></li>
+        <li><a href="manage-parents.html" class="menu-btn">Manage Parents</a></li>
+        <li><a href="reports.html" class="menu-btn">Reports</a></li>
+        <li><a href="attendance.html" class="menu-btn">Attendance</a></li>
+        <li><a href="complaints.html" class="menu-btn">Complaints</a></li>
+        <li><a href="outing.html" class="menu-btn">Outing</a></li>
+        <li><a href="#" class="menu-btn" onclick="logout()">Logout</a></li>
+    </ul>
+</div>
+
+<!-- ===== MAIN CONTENT ===== -->
+<div class="main-content">
+    <header>
+        <h1>Welcome, Admin</h1>
+        <div class="profile">Admin</div>
+    </header>
+
+    <div class="cards">
+        <div class="card" onclick="location.href='manage-students.html'">
+            <h3>Total Students</h3>
+            <p id="totalStudents">0</p>
+        </div>
+
+        <div class="card" onclick="location.href='manage-parents.html'">
+            <h3>Total Parents</h3>
+            <p id="totalParents">0</p>
+        </div>
+
+        <div class="card" onclick="location.href='reports.html'">
+            <h3>Download Reports</h3>
+            <p>Click to download</p>
+        </div>
+    </div>
+</div>
+
+<!-- ===== FIREBASE ===== -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+function logout() {
+    localStorage.clear();
+    window.location.replace("index.html");
+}
+
+// Active sidebar highlight
+const currentPage = window.location.pathname.split("/").pop();
+document.querySelectorAll(".menu-btn").forEach(btn => {
+    if(btn.getAttribute("href") === currentPage){
+        btn.classList.add("active");
+    }
+});
+
+// Load total students
+db.ref("students").get().then(snapshot => {
+    let totalStudents = 0;
+    if(snapshot.exists()){
+        const students = snapshot.val();
+        totalStudents = Object.keys(students).length;
+    }
+    document.getElementById("totalStudents").innerText = totalStudents;
+}).catch(err => console.error(err));
+
+// Load total parents
+db.ref("parents").get().then(snapshot => {
+    const totalParents = snapshot.exists() ? Object.keys(snapshot.val()).length : 0;
+    document.getElementById("totalParents").innerText = totalParents;
+}).catch(err => console.error(err));
+</script>
+
+</body>
+</html>

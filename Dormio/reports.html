@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Reports</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+.attendance-layout {
+    display: flex;
+    gap: 20px;
+}
+.rooms-column {
+    width: 25%;
+    overflow-y: auto;
+    max-height: 600px;
+}
+.students-column {
+    width: 70%;
+}
+.room-btn {
+    margin: 2px;
+    padding: 5px 10px;
+    cursor: pointer;
+}
+button.download-btn {
+    background-color: #ff9800;
+    color: #121212;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-bottom: 10px;
+    margin-right: 10px;
+}
+button.download-btn:hover {
+    background-color: #e68900;
+}
+</style>
+</head>
+<body>
+
+<!-- ===== SIDEBAR ===== -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="manage-students.html" class="menu-btn">Manage Students</a></li>
+        <li><a href="manage-parents.html" class="menu-btn">Manage Parents</a></li>
+        <li><a href="reports.html" class="menu-btn active">Reports</a></li>
+        <li><a href="attendance.html" class="menu-btn">Attendance</a></li>
+        <li><a href="complaints.html" class="menu-btn">Complaints</a></li>
+        <li><a href="outing.html" class="menu-btn">Outing</a></li>
+        <li><a href="#" class="menu-btn" onclick="logout()">Logout</a></li>
+    </ul>
+</div>
+
+<!-- ===== MAIN CONTENT ===== -->
+<div class="main-content">
+    <header>
+        <h1>Room Wise Reports</h1>
+    </header>
+
+    <div class="attendance-layout">
+
+        <!-- ROOMS -->
+        <div id="blocks-container" class="rooms-column"></div>
+
+        <!-- REPORT TABLES -->
+        <div class="students-column">
+
+            <button class="download-btn" id="downloadRoomBtn">Download Current Room PDF</button>
+            <button class="download-btn" id="downloadAllBtn">Download All Rooms PDF</button>
+
+            <h2>Attendance Report</h2>
+            <table id="attendance-table" width="100%">
+                <thead>
+                    <tr>
+                        <th>Student Name</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+
+            <br><br>
+
+            <h2>Outing Report</h2>
+            <table id="outing-table" width="100%">
+                <thead>
+                    <tr>
+                        <th>Student Name</th>
+                        <th>Reason</th>
+                        <th>Out Time</th>
+                        <th>In Time</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+
+        </div>
+    </div>
+</div>
+
+<!-- ===== FIREBASE ===== -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<!-- jsPDF library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+function logout() {
+    localStorage.removeItem("userID");
+    window.location.href = "index.html";
+}
+
+const blocksContainer = document.getElementById("blocks-container");
+const attendanceBody = document.querySelector("#attendance-table tbody");
+const outingBody = document.querySelector("#outing-table tbody");
+
+let currentBlock = null;
+let currentRoom = null;
+
+const blocks = ["BlockA", "BlockB"];
+const floors = 4;
+const roomsPerFloor = 20;
+
+// ===============================
+// CREATE ROOM BUTTONS
+// ===============================
+blocks.forEach(block => {
+    const blockDiv = document.createElement("div");
+    blockDiv.className = "block-container";
+
+    const h2 = document.createElement("h2");
+    h2.textContent = block;
+    blockDiv.appendChild(h2);
+
+    for (let f = 1; f <= floors; f++) {
+        const floorDiv = document.createElement("div");
+        floorDiv.className = "floor-container";
+
+        const h3 = document.createElement("h3");
+        h3.textContent = "Floor " + f;
+        floorDiv.appendChild(h3);
+
+        for (let r = 1; r <= roomsPerFloor; r++) {
+            const room = f * 100 + r;
+            const btn = document.createElement("button");
+            btn.className = "room-btn";
+            btn.textContent = room;
+            btn.onclick = () => loadRoomReports(block, room);
+            floorDiv.appendChild(btn);
+        }
+
+        blockDiv.appendChild(floorDiv);
+    }
+
+    blocksContainer.appendChild(blockDiv);
+});
+
+// ===============================
+// LOAD ROOM REPORTS
+// ===============================
+function loadRoomReports(block, room) {
+    currentBlock = block;
+    currentRoom = room;
+
+    attendanceBody.innerHTML = "";
+    outingBody.innerHTML = "";
+
+    db.ref("students").once("value").then(studentsSnap => {
+        if (!studentsSnap.exists()) return;
+
+        const students = studentsSnap.val();
+
+        db.ref("attendance").once("value").then(attSnap => {
+            const attendance = attSnap.exists() ? attSnap.val() : {};
+
+            Object.entries(students).forEach(([studentId, student]) => {
+
+                if (student.block !== block || String(student.room) !== String(room)) return;
+
+                let hasAttendance = false;
+
+                Object.entries(attendance).forEach(([date, records]) => {
+                    if (records[studentId]) {
+                        hasAttendance = true;
+                        attendanceBody.innerHTML += `
+                            <tr>
+                                <td>${student.name}</td>
+                                <td>${date}</td>
+                                <td>${records[studentId]}</td>
+                            </tr>`;
+                    }
+                });
+
+                if (!hasAttendance) {
+                    attendanceBody.innerHTML += `
+                        <tr>
+                            <td>${student.name}</td>
+                            <td>-</td>
+                            <td>No Record</td>
+                        </tr>`;
+                }
+
+                db.ref("outings/" + studentId).once("value").then(outSnap => {
+                    if (!outSnap.exists()) return;
+
+                    Object.values(outSnap.val()).forEach(o => {
+                        outingBody.innerHTML += `
+                            <tr>
+                                <td>${student.name}</td>
+                                <td>${o.reason}</td>
+                                <td>${o.outTime}</td>
+                                <td>${o.inTime || "-"}</td>
+                            </tr>`;
+                    });
+                });
+
+            });
+        });
+    });
+}
+
+// ===============================
+// DOWNLOAD PDF (helper function)
+// ===============================
+async function downloadPDF(title, attRows, outRows, filename) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    let y = 20;
+
+    doc.setFontSize(16);
+    doc.text(title, 14, y);
+    y += 10;
+
+    doc.setFontSize(14);
+    doc.text("Attendance Report:", 14, y);
+    y += 6;
+
+    attRows.forEach(tr => {
+        const cells = Array.from(tr.children).map(td => td.textContent);
+        doc.setFontSize(10);
+        doc.text(cells.join(" | "), 14, y);
+        y += 6;
+        if (y > 280) { doc.addPage(); y = 20; }
+    });
+
+    y += 10;
+    doc.setFontSize(14);
+    doc.text("Outing Report:", 14, y);
+    y += 6;
+
+    outRows.forEach(tr => {
+        const cells = Array.from(tr.children).map(td => td.textContent);
+        doc.setFontSize(10);
+        doc.text(cells.join(" | "), 14, y);
+        y += 6;
+        if (y > 280) { doc.addPage(); y = 20; }
+    });
+
+    doc.save(filename);
+}
+
+// ===============================
+// DOWNLOAD CURRENT ROOM PDF
+// ===============================
+document.getElementById("downloadRoomBtn").addEventListener("click", () => {
+    if (!currentBlock || !currentRoom) {
+        alert("Please select a room first!");
+        return;
+    }
+    const attRows = Array.from(attendanceBody.querySelectorAll("tr"));
+    const outRows = Array.from(outingBody.querySelectorAll("tr"));
+    downloadPDF(`Dormio Reports - ${currentBlock} Room ${currentRoom}`, attRows, outRows, `Reports_${currentBlock}_Room${currentRoom}.pdf`);
+});
+
+// ===============================
+// DOWNLOAD ALL ROOMS PDF
+// ===============================
+document.getElementById("downloadAllBtn").addEventListener("click", () => {
+    db.ref("students").once("value").then(studentsSnap => {
+        if (!studentsSnap.exists()) {
+            alert("No student data found!");
+            return;
+        }
+        const students = studentsSnap.val();
+
+        db.ref("attendance").once("value").then(attSnap => {
+            const attendance = attSnap.exists() ? attSnap.val() : {};
+
+            db.ref("outings").once("value").then(outSnap => {
+                const outings = outSnap.exists() ? outSnap.val() : {};
+
+                const attRows = [];
+                const outRows = [];
+
+                Object.entries(students).forEach(([studentId, student]) => {
+                    // Attendance
+                    Object.entries(attendance).forEach(([date, records]) => {
+                        if (records[studentId]) {
+                            const tr = document.createElement("tr");
+                            tr.innerHTML = `<td>${student.name}</td><td>${date}</td><td>${records[studentId]}</td>`;
+                            attRows.push(tr);
+                        }
+                    });
+
+                    if (!Object.values(attendance).some(r => r[studentId])) {
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = `<td>${student.name}</td><td>-</td><td>No Record</td>`;
+                        attRows.push(tr);
+                    }
+
+                    // Outings
+                    if (outings[studentId]) {
+                        Object.values(outings[studentId]).forEach(o => {
+                            const tr = document.createElement("tr");
+                            tr.innerHTML = `<td>${student.name}</td><td>${o.reason}</td><td>${o.outTime}</td><td>${o.inTime || "-"}</td>`;
+                            outRows.push(tr);
+                        });
+                    }
+                });
+
+                downloadPDF("Dormio Reports - All Rooms", attRows, outRows, "Reports_All_Rooms.pdf");
+            });
+        });
+    });
+});
+</script>
+
+</body>
+</html>

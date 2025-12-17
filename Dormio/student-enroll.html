@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Enroll Class & Parent</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* Dark theme for the enrollment form only */
+.enroll-form {
+    background-color: #1e1e1e;
+    color: #e0e0e0;
+    padding: 20px;
+    border-radius: 10px;
+    max-width: 500px;
+    margin: 20px auto;
+}
+
+.enroll-form h3 {
+    color: #ff9800;
+}
+
+.enroll-form input[type="text"], .enroll-form input[type="tel"] {
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 10px;
+    background-color: #121212;
+    color: #e0e0e0;
+    border: 1px solid #444;
+    border-radius: 6px;
+    font-size: 1rem;
+}
+
+.enroll-form button {
+    background-color: #ff9800;
+    color: #121212;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.enroll-form button:hover {
+    background-color: #e68900;
+}
+
+.enroll-info {
+    background-color: #2a2a2a;
+    padding: 15px;
+    border-radius: 8px;
+    margin-top: 10px;
+    color: #00ff00;
+    font-weight: bold;
+}
+</style>
+</head>
+<body>
+
+<script>
+if (!localStorage.getItem("studentID")) {
+    window.location.href = "student-login.html";
+}
+</script>
+
+<!-- Sidebar -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="student-dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="student-attendance.html" class="menu-btn">My Attendance</a></li>
+        <li><a href="student-complaint.html" class="menu-btn">Complaints</a></li>
+        <li><a href="student-outing.html" class="menu-btn">Outing</a></li>
+        <li><a href="student-parent.html" class="menu-btn">Parent</a></li>
+        <li><a href="student-enroll.html" class="menu-btn active">Enroll Class & Parent</a></li>
+        <li><a href="#" onclick="logout()" class="menu-btn">Logout</a></li>
+    </ul>
+</div>
+
+<!-- Main Content -->
+<div class="main-content">
+<header>
+    <h1>Enroll Your Class & Parent</h1>
+</header>
+
+<div class="enroll-form" id="enrollFormContainer">
+    <h3>Complete Your Profile</h3>
+    <input type="text" id="studentClass" placeholder="Enter Class" required>
+    <input type="text" id="rollNo" placeholder="Enter Roll Number" required>
+    <input type="tel" id="parentPhone" placeholder="Enter Parent Phone Number" required>
+    <button type="button" id="enrollBtn">Submit</button>
+</div>
+
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+function logout() {
+    localStorage.removeItem("studentID");
+    window.location.href = "student-login.html";
+}
+
+const studentId = localStorage.getItem("studentID");
+const enrollFormContainer = document.getElementById("enrollFormContainer");
+const enrollBtn = document.getElementById("enrollBtn");
+
+// Check if already enrolled
+db.ref("students/" + studentId).get().then(snap => {
+    if (snap.exists()) {
+        const s = snap.val();
+        if (s.class && s.rollNo && s.parentPhone) {
+            // Show only enrollment info
+            enrollFormContainer.innerHTML = `
+                <h3>Profile Completed</h3>
+                <div class="enroll-info">
+                    Class: ${s.class}<br>
+                    Roll No: ${s.rollNo}<br>
+                    Parent Phone: ${s.parentPhone}<br>
+                    🎉 All set! Your profile is complete.
+                </div>
+            `;
+        } else {
+            // Pre-fill if partially entered
+            if (s.class) document.getElementById("studentClass").value = s.class;
+            if (s.rollNo) document.getElementById("rollNo").value = s.rollNo;
+            if (s.parentPhone) document.getElementById("parentPhone").value = s.parentPhone;
+        }
+    }
+});
+
+// Submit enrollment
+enrollBtn.addEventListener("click", () => {
+    const studentClass = document.getElementById("studentClass").value.trim();
+    const rollNo = document.getElementById("rollNo").value.trim();
+    const parentPhone = document.getElementById("parentPhone").value.trim();
+
+    if (!studentClass || !rollNo || !parentPhone) {
+        alert("Please enter Class, Roll Number, and Parent Phone Number");
+        return;
+    }
+
+    db.ref("students/" + studentId).update({
+        class: studentClass,
+        rollNo: rollNo,
+        parentPhone: parentPhone
+    }).then(() => {
+        enrollFormContainer.innerHTML = `
+            <h3>Profile Completed</h3>
+            <div class="enroll-info">
+                Class: ${studentClass}<br>
+                Roll No: ${rollNo}<br>
+                Parent Phone: ${parentPhone}<br>
+                🎉 All set! Your profile is complete.
+            </div>
+        `;
+    }).catch(err => alert(err.message));
+});
+</script>
+
+</body>
+</html>

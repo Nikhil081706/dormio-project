@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Attendance</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+<!-- ===== LOGIN PROTECTION ===== -->
+<script>
+    if (!localStorage.getItem("userID")) {
+        window.location.href = "index.html";
+    }
+</script>
+
+<!-- ===== SIDEBAR ===== -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="manage-students.html" class="menu-btn">Manage Students</a></li>
+        <li><a href="manage-parents.html" class="menu-btn">Manage Parents</a></li>
+        <li><a href="reports.html" class="menu-btn">Reports</a></li>
+        <li><a href="attendance.html" class="menu-btn active">Attendance</a></li>
+        <li><a href="complaints.html" class="menu-btn">Complaints</a></li>
+        <li><a href="outing.html" class="menu-btn">Outing</a></li>
+        <li><a href="#" onclick="logout()" class="menu-btn">Logout</a></li>
+    </ul>
+</div>
+
+<!-- ===== MAIN CONTENT ===== -->
+<div class="main-content">
+    <header>
+        <h1>Attendance</h1>
+    </header>
+
+    <div class="attendance-layout">
+
+        <!-- ROOMS -->
+        <div id="blocks-container" class="rooms-column"></div>
+
+        <!-- STUDENTS -->
+        <div class="students-column">
+            <form id="attendance-form">
+                <table id="attendance-table">
+                    <thead>
+                        <tr>
+                            <th>Student Name</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td colspan="2">Select a room</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <button type="submit">Submit Attendance</button>
+            </form>
+        </div>
+
+    </div>
+</div>
+
+<!-- ===== FIREBASE ===== -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+/* ==========================
+   LOGOUT
+   ========================== */
+function logout() {
+    localStorage.removeItem("userID");
+    window.location.href = "index.html";
+}
+
+const blocksContainer = document.getElementById("blocks-container");
+const tableBody = document.querySelector("#attendance-table tbody");
+
+/* ==========================
+   HOSTEL STRUCTURE
+   ========================== */
+const blocks = ["BlockA", "BlockB"];
+const floors = 4;
+const roomsPerFloor = 20;
+
+/* ==========================
+   CREATE ROOM BUTTONS
+   ========================== */
+blocks.forEach(block => {
+    const blockDiv = document.createElement("div");
+    blockDiv.className = "block-container";
+
+    const h2 = document.createElement("h2");
+    h2.innerText = block;
+    blockDiv.appendChild(h2);
+
+    for (let f = 1; f <= floors; f++) {
+        const floorDiv = document.createElement("div");
+        floorDiv.className = "floor-container";
+
+        const h3 = document.createElement("h3");
+        h3.innerText = "Floor " + f;
+        floorDiv.appendChild(h3);
+
+        for (let r = 1; r <= roomsPerFloor; r++) {
+            const roomNo = f * 100 + r;
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "room-btn";
+            btn.innerText = roomNo;
+
+            btn.onclick = () => loadStudents(block, roomNo);
+            floorDiv.appendChild(btn);
+        }
+
+        blockDiv.appendChild(floorDiv);
+    }
+
+    blocksContainer.appendChild(blockDiv);
+});
+
+/* ==========================
+   LOAD STUDENTS
+   ========================== */
+function loadStudents(block, room) {
+    tableBody.innerHTML = `<tr><td colspan="2">Loading...</td></tr>`;
+
+    db.ref("students").get()
+        .then(snapshot => {
+            tableBody.innerHTML = "";
+
+            if (!snapshot.exists()) {
+                tableBody.innerHTML = `<tr><td colspan="2">No students found</td></tr>`;
+                return;
+            }
+
+            let found = false;
+
+            Object.entries(snapshot.val()).forEach(([id, s]) => {
+                if (s.block === block && String(s.room) === String(room)) {
+                    found = true;
+
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td>${s.name}</td>
+                        <td>
+                            <select name="${id}" required>
+                                <option value="">Select</option>
+                                <option value="Present">Present</option>
+                                <option value="Absent">Absent</option>
+                                <option value="Pending">Pending</option>
+                            </select>
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                }
+            });
+
+            if (!found) {
+                tableBody.innerHTML =
+                    `<tr><td colspan="2">No students in ${block} - ${room}</td></tr>`;
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            tableBody.innerHTML =
+                `<tr><td colspan="2">Failed to load students</td></tr>`;
+        });
+}
+
+/* ==========================
+   SUBMIT ATTENDANCE (FIXED)
+   ========================== */
+document.getElementById("attendance-form").addEventListener("submit", e => {
+    e.preventDefault();
+
+    const formData = new FormData(e.target);
+    const today = new Date().toISOString().split("T")[0];
+    const data = {};
+
+    for (let [id, status] of formData.entries()) {
+        data[id] = status;
+    }
+
+    if (Object.keys(data).length === 0) {
+        alert("Select a room first");
+        return;
+    }
+
+    // 🔥 FIX: UPDATE INSTEAD OF SET
+    const updates = {};
+    for (let studentId in data) {
+        updates[`attendance/${today}/${studentId}`] = data[studentId];
+    }
+
+    db.ref().update(updates)
+        .then(() => alert("Attendance saved successfully"))
+        .catch(err => alert(err.message));
+});
+</script>
+
+</body>
+</html>

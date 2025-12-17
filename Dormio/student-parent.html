@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Link Parent</title>
+<link rel="stylesheet" href="css/style.css">
+
+<style>
+/* Dark theme for parent linking form */
+.parent-form {
+    background-color: #1e1e1e;
+    color: #e0e0e0;
+    padding: 20px;
+    border-radius: 10px;
+    max-width: 500px;
+    margin: 20px auto;
+}
+
+.parent-form h3 {
+    color: #ff9800;
+}
+
+.parent-form input[type="text"] {
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 10px;
+    background-color: #121212;
+    color: #e0e0e0;
+    border: 1px solid #444;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 1rem;
+}
+
+.parent-form button {
+    background-color: #ff9800;
+    color: #121212;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.parent-form button:hover {
+    background-color: #e68900;
+}
+
+.parent-info {
+    background-color: #2a2a2a;
+    padding: 15px;
+    border-radius: 8px;
+    margin-top: 10px;
+    color: #ffffff;
+}
+</style>
+</head>
+<body>
+
+<script>
+if (!localStorage.getItem("studentID")) {
+    window.location.href = "student-login.html";
+}
+</script>
+
+<!-- Sidebar -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="student-dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="student-attendance.html" class="menu-btn">My Attendance</a></li>
+        <li><a href="student-complaint.html" class="menu-btn">Complaints</a></li>
+        <li><a href="student-outing.html" class="menu-btn">Outing</a></li>
+        <li><a href="student-parent.html" class="menu-btn active">Parent</a></li>
+        <li><a href="student-enroll.html" class="menu-btn">Enroll Class & Roll No</a></li>
+        <li><a href="#" onclick="logout()" class="menu-btn">Logout</a></li>
+    </ul>
+</div>
+
+<!-- Main Content -->
+<div class="main-content">
+<header>
+    <h1>Link Your Parent</h1>
+</header>
+
+<div class="parent-form" id="parentFormContainer">
+    <h3>Search and Link Parent</h3>
+    <input type="text" id="parentIdInput" placeholder="Enter Parent ID">
+    <button type="button" id="searchParentBtn">Search Parent</button>
+
+    <div id="parentResult" class="parent-info" style="display:none;"></div>
+    <button type="button" id="linkParentBtn" style="display:none; margin-top:10px;">Link Parent</button>
+</div>
+
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+function logout() {
+    localStorage.removeItem("studentID");
+    window.location.href = "student-login.html";
+}
+
+const studentId = localStorage.getItem("studentID");
+const parentFormContainer = document.getElementById("parentFormContainer");
+const searchBtn = document.getElementById("searchParentBtn");
+const parentInput = document.getElementById("parentIdInput");
+const parentResult = document.getElementById("parentResult");
+const linkBtn = document.getElementById("linkParentBtn");
+
+let selectedParentId = null;
+
+// Check if parent already linked
+db.ref("students/" + studentId + "/parentId").get().then(snap => {
+    if (snap.exists() && snap.val()) {
+        const pid = snap.val();
+        db.ref("parents/" + pid).get().then(parentSnap => {
+            if (parentSnap.exists()) {
+                const p = parentSnap.val();
+                parentFormContainer.innerHTML = `
+                    <h3>Parent Linked</h3>
+                    <div class="parent-info">
+                        Name: ${p.name}<br>Email: ${p.email}
+                    </div>
+                `;
+            }
+        });
+    }
+});
+
+// Search Parent
+searchBtn.addEventListener("click", () => {
+    const pid = parentInput.value.trim();
+    if (!pid) {
+        alert("Enter Parent ID");
+        return;
+    }
+
+    db.ref("parents/" + pid).get().then(snap => {
+        if (!snap.exists()) {
+            parentResult.style.display = "block";
+            parentResult.innerText = "Parent not found!";
+            linkBtn.style.display = "none";
+            selectedParentId = null;
+        } else {
+            const parentData = snap.val();
+            parentResult.style.display = "block";
+            parentResult.innerHTML = `Name: ${parentData.name}<br>Email: ${parentData.email}`;
+            linkBtn.style.display = "block";
+            selectedParentId = pid;
+        }
+    }).catch(err => alert(err.message));
+});
+
+// Link Parent
+linkBtn.addEventListener("click", () => {
+    if (!selectedParentId) return;
+    db.ref("students/" + studentId + "/parentId").set(selectedParentId)
+    .then(() => {
+        db.ref("parents/" + selectedParentId).get().then(parentSnap => {
+            if (parentSnap.exists()) {
+                const p = parentSnap.val();
+                // Show only parent details after linking
+                parentFormContainer.innerHTML = `
+                    <h3>Parent Linked</h3>
+                    <div class="parent-info">
+                        Name: ${p.name}<br>Email: ${p.email}
+                    </div>
+                `;
+            }
+        });
+    })
+    .catch(err => alert(err.message));
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Complaints</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<script>
+if (!localStorage.getItem("parentID")) {
+    window.location.href = "parent-login.html";
+}
+</script>
+
+<!-- Sidebar -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="parent-dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="parent-students.html" class="menu-btn">My Children</a></li>
+        <li><a href="parent-attendance.html" class="menu-btn">Attendance</a></li>
+        <li><a href="parent-complaints.html" class="menu-btn active">Complaints</a></li>
+        <li><a href="parent-outings.html" class="menu-btn">Outings</a></li>
+        <li><a href="#" onclick="logout()" class="menu-btn">Logout</a></li>
+    </ul>
+</div>
+
+<!-- Main -->
+<div class="main-content">
+<header>
+    <h1>Complaints</h1>
+</header>
+
+<table width="100%" class="data-table">
+    <thead>
+        <tr>
+            <th>Student</th>
+            <th>Complaint</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+    <tbody id="complaintBody">
+        <tr><td colspan="4">Loading...</td></tr>
+    </tbody>
+</table>
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+function logout() {
+    localStorage.removeItem("parentID");
+    window.location.href = "parent-login.html";
+}
+
+const parentId = localStorage.getItem("parentID");
+const tbody = document.getElementById("complaintBody");
+
+/* ===== LOAD CHILDREN ===== */
+db.ref("students").once("value").then(studentsSnap => {
+    const children = {};
+
+    studentsSnap.forEach(s => {
+        if (s.val().parentId === parentId) {
+            children[s.key] = s.val().name;
+        }
+    });
+
+    if (Object.keys(children).length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4">No children linked</td></tr>`;
+        return;
+    }
+
+    /* ===== LOAD COMPLAINTS ===== */
+    db.ref("complaints").on("value", snap => {
+        tbody.innerHTML = "";
+        let found = false;
+
+        snap.forEach(c => {
+            const d = c.val();
+
+            if (children[d.studentId]) {
+                found = true;
+
+                const complaintText =
+                    d.message ||
+                    d.complaint ||
+                    d.description ||
+                    d.details ||
+                    d.complaintText ||
+                    "-";
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${children[d.studentId]}</td>
+                        <td>${complaintText}</td>
+                        <td>${d.status || "Pending"}</td>
+                    </tr>
+                `;
+            }
+        });
+
+        if (!found) {
+            tbody.innerHTML = `<tr><td colspan="4">No complaints found</td></tr>`;
+        }
+    });
+});
+</script>
+
+</body>
+</html>

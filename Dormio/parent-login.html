@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Parent Login</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-bg">
+
+<div class="login-box">
+    <h2 class="title">Parent Login</h2>
+    <form id="parentLoginForm">
+        <input type="text" id="parentID" class="input-box" placeholder="Parent ID" required>
+        <input type="password" id="parentPass" class="input-box" placeholder="Password" required>
+        <button type="submit" class="neon-btn">Login</button>
+    </form>
+    <a href="signup.html" class="back-link">Sign Up</a>
+    <a href="index.html" class="back-link">← Back</a>
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+/* ===== PARENT LOGIN FUNCTION ===== */
+const parentLoginForm = document.getElementById("parentLoginForm");
+
+parentLoginForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+
+    const parentID = document.getElementById("parentID").value.trim();
+    const parentPass = document.getElementById("parentPass").value;
+
+    if (!parentID || !parentPass) return;
+
+    // Check Firebase Realtime Database
+    db.ref("parents/" + parentID).once("value")
+    .then(snapshot => {
+        if (!snapshot.exists()) {
+            alert("Parent ID not found");
+            return;
+        }
+
+        const parent = snapshot.val();
+        if (parent.password === parentPass) {
+            // Save session
+            localStorage.setItem("parentID", parentID);
+            // Redirect to parent dashboard
+            window.location.href = "parent-dashboard.html";
+        } else {
+            alert("Incorrect password");
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        alert("Login failed: " + err.message);
+    });
+});
+</script>
+
+</body>
+</html>

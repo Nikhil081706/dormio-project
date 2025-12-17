@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Parent Dashboard</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<script>
+if (!localStorage.getItem("parentID")) {
+    window.location.href = "parent-login.html";
+}
+</script>
+
+<!-- ===== SIDEBAR ===== -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="parent-dashboard.html" class="menu-btn active">Dashboard</a></li>
+        <li><a href="parent-students.html" class="menu-btn">My Children</a></li>
+        <li><a href="parent-attendance.html" class="menu-btn">Attendance</a></li>
+        <li><a href="parent-complaints.html" class="menu-btn">Complaints</a></li>
+        <li><a href="parent-outings.html" class="menu-btn">Outings</a></li>
+        <li><a href="#" onclick="logout()" class="menu-btn">Logout</a></li>
+    </ul>
+</div>
+
+<!-- ===== MAIN CONTENT ===== -->
+<div class="main-content">
+<header>
+    <h1>Welcome</h1>
+</header>
+
+<div class="cards">
+
+    <div class="card">
+        <h3>Parent Name</h3>
+        <p id="parentName">Loading...</p>
+    </div>
+
+    <div class="card">
+        <h3>Linked Students</h3>
+        <p id="studentCount">Loading...</p>
+    </div>
+
+    <div class="card">
+        <h3>Today Attendance</h3>
+        <p id="attendanceInfo">Loading...</p>
+    </div>
+
+    <div class="card">
+        <h3>Complaints</h3>
+        <p id="complaintCount">Loading...</p>
+    </div>
+
+    <div class="card">
+        <h3>Outing Requests</h3>
+        <p id="outingCount">Loading...</p>
+    </div>
+
+</div>
+</div>
+
+<!-- ===== FIREBASE ===== -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+function logout() {
+    localStorage.removeItem("parentID");
+    window.location.href = "parent-login.html";
+}
+
+const parentId = localStorage.getItem("parentID");
+
+/* ===== LOAD PARENT INFO ===== */
+db.ref("parents/" + parentId).on("value", snap => {
+    if (snap.exists()) {
+        document.getElementById("parentName").innerText = snap.val().name;
+    }
+});
+
+/* ===== LOAD LINKED STUDENTS ===== */
+db.ref("students").on("value", snap => {
+    let students = [];
+    snap.forEach(s => {
+        if (s.val().parentId === parentId) {
+            students.push(s.key);
+        }
+    });
+
+    document.getElementById("studentCount").innerText =
+        students.length > 0 ? students.length + " student(s)" : "No students";
+
+    loadAttendance(students);
+    loadComplaints(students);
+    loadOutings(students);
+});
+
+/* ===== ATTENDANCE ===== */
+function loadAttendance(studentIds) {
+    const today = new Date().toISOString().split("T")[0];
+    let present = 0;
+
+    db.ref("attendance/" + today).once("value").then(snap => {
+        if (!snap.exists()) {
+            document.getElementById("attendanceInfo").innerText = "No data";
+            return;
+        }
+
+        studentIds.forEach(id => {
+            if (snap.val()[id] === "Present") present++;
+        });
+
+        document.getElementById("attendanceInfo").innerText =
+            present + " present today";
+    });
+}
+
+/* ===== COMPLAINTS ===== */
+function loadComplaints(studentIds) {
+    let count = 0;
+
+    db.ref("complaints").once("value").then(snap => {
+        snap.forEach(c => {
+            if (studentIds.includes(c.val().studentId)) {
+                count++;
+            }
+        });
+        document.getElementById("complaintCount").innerText = count + " total";
+    });
+}
+
+/* ===== OUTINGS ===== */
+function loadOutings(studentIds) {
+    let count = 0;
+
+    studentIds.forEach(id => {
+        db.ref("outings/" + id).once("value").then(snap => {
+            if (snap.exists()) count += Object.keys(snap.val()).length;
+            document.getElementById("outingCount").innerText = count + " request(s)";
+        });
+    });
+}
+</script>
+
+</body>
+</html>

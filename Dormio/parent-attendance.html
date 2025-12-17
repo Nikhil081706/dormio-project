@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Attendance</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<script>
+if (!localStorage.getItem("parentID")) {
+    window.location.href = "parent-login.html";
+}
+</script>
+
+<!-- ===== SIDEBAR ===== -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="parent-dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="parent-students.html" class="menu-btn">My Children</a></li>
+        <li><a href="parent-attendance.html" class="menu-btn active">Attendance</a></li>
+        <li><a href="parent-complaints.html" class="menu-btn">Complaints</a></li>
+        <li><a href="parent-outings.html" class="menu-btn">Outings</a></li>
+        <li><a href="#" onclick="logout()" class="menu-btn">Logout</a></li>
+    </ul>
+</div>
+
+<!-- ===== MAIN CONTENT ===== -->
+<div class="main-content">
+<header>
+    <h1>Attendance Report</h1>
+</header>
+
+<table width="100%" class="data-table">
+    <thead>
+        <tr>
+            <th>Student Name</th>
+            <th>Date</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+    <tbody id="attendanceBody">
+        <tr><td colspan="3">Loading...</td></tr>
+    </tbody>
+</table>
+
+</div>
+
+<!-- ===== FIREBASE ===== -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+function logout() {
+    localStorage.removeItem("parentID");
+    window.location.href = "parent-login.html";
+}
+
+const parentId = localStorage.getItem("parentID");
+const tbody = document.getElementById("attendanceBody");
+
+/* ===== LOAD ATTENDANCE ===== */
+db.ref("students").once("value").then(studentSnap => {
+    if (!studentSnap.exists()) {
+        tbody.innerHTML = `<tr><td colspan="3">No data</td></tr>`;
+        return;
+    }
+
+    const students = {};
+    studentSnap.forEach(s => {
+        if (s.val().parentId === parentId) {
+            students[s.key] = s.val().name;
+        }
+    });
+
+    if (Object.keys(students).length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3">No students linked</td></tr>`;
+        return;
+    }
+
+    db.ref("attendance").on("value", attSnap => {
+        tbody.innerHTML = "";
+        let found = false;
+
+        attSnap.forEach(dateSnap => {
+            const date = dateSnap.key;
+            const records = dateSnap.val();
+
+            Object.entries(students).forEach(([studentId, name]) => {
+                if (records[studentId]) {
+                    found = true;
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${name}</td>
+                            <td>${date}</td>
+                            <td>${records[studentId]}</td>
+                        </tr>
+                    `;
+                }
+            });
+        });
+
+        if (!found) {
+            tbody.innerHTML = `<tr><td colspan="3">No attendance records</td></tr>`;
+        }
+    });
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Outing Reports</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<script>
+if (!localStorage.getItem("parentID")) {
+    window.location.href = "parent-login.html";
+}
+</script>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="parent-dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="parent-students.html" class="menu-btn">My Children</a></li>
+        <li><a href="parent-complaints.html" class="menu-btn">Complaints</a></li>
+        <li><a href="parent-outings.html" class="menu-btn active">Outings</a></li>
+        <li><a href="#" onclick="logout()" class="menu-btn">Logout</a></li>
+    </ul>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main-content">
+<header>
+    <h1>Outing Reports</h1>
+</header>
+
+<table width="100%" id="outingTable">
+    <thead>
+        <tr>
+            <th>Student Name</th>
+            <th>Date</th>
+            <th>Out Time</th>
+            <th>In Time</th>
+            <th>Reason</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+</div>
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+function logout() {
+    localStorage.removeItem("parentID");
+    window.location.href = "parent-login.html";
+}
+
+const parentId = localStorage.getItem("parentID");
+const tbody = document.querySelector("#outingTable tbody");
+
+/* ===============================
+   LOAD STUDENTS LINKED TO PARENT
+   =============================== */
+db.ref("students").once("value").then(studentsSnap => {
+    if (!studentsSnap.exists()) {
+        tbody.innerHTML = `<tr><td colspan="6">No data found</td></tr>`;
+        return;
+    }
+
+    const students = studentsSnap.val();
+    let found = false;
+
+    Object.entries(students).forEach(([studentId, student]) => {
+        if (student.parentId === parentId) {
+
+            /* ===============================
+               LOAD OUTINGS FOR STUDENT
+               =============================== */
+            db.ref("outings/" + studentId).once("value").then(outSnap => {
+                if (!outSnap.exists()) return;
+
+                found = true;
+
+                Object.values(outSnap.val()).forEach(o => {
+                    tbody.innerHTML += `
+                    <tr>
+                        <td>${student.name || "Unknown"}</td>
+                        <td>${o.date || "-"}</td>
+                        <td>${o.outtime || o.outTime || "-"}</td>
+                        <td>${o.intime || o.inTime || "-"}</td>
+                        <td>${o.reason || "-"}</td>
+                        <td>${o.status || "Pending"}</td>
+                    </tr>`;
+                });
+            });
+        }
+    });
+
+    setTimeout(() => {
+        if (!found) {
+            tbody.innerHTML = `<tr><td colspan="6">No outing records</td></tr>`;
+        }
+    }, 1000);
+});
+</script>
+
+</body>
+</html>

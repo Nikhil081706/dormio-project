@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Complaints</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* Only complaint form dark theme */
+.complaint-form, .complaint-list {
+    background-color: #1e1e1e;
+    padding: 20px;
+    border-radius: 10px;
+    max-width: 850px;
+    margin: 20px auto;
+    color: #e0e0e0;
+}
+
+.complaint-form h3, .complaint-list h3 {
+    color: #ff9800;
+}
+
+.complaint-form textarea {
+    width: 100%;
+    max-width: 800px;
+    min-height: 200px;
+    max-height: 400px;
+    padding: 12px;
+    font-size: 1.1rem;
+    border-radius: 8px;
+    border: 1px solid #444;
+    resize: vertical;
+    box-sizing: border-box;
+    line-height: 1.5;
+    font-family: Arial, sans-serif;
+    background-color: #121212;
+    color: #e0e0e0;
+}
+
+.complaint-form button {
+    background-color: #ff9800;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    color: #121212;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 10px;
+}
+
+.complaint-form button:hover {
+    background-color: #e68900;
+}
+
+/* Complaint table dark theme */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    background-color: #1e1e1e;
+    color: #e0e0e0;
+}
+
+table th, table td {
+    padding: 10px;
+    text-align: left;
+    border-bottom: 1px solid #444;
+}
+
+table tr:nth-child(even) {
+    background-color: #2a2a2a;
+}
+
+table tr:hover {
+    background-color: #333;
+}
+
+table thead {
+    background-color: #1a1a1a;
+}
+</style>
+</head>
+<body>
+
+<script>
+if (!localStorage.getItem("studentID")) {
+    window.location.href = "student-login.html";
+}
+</script>
+
+<!-- Sidebar -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="student-dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="student-attendance.html" class="menu-btn">My Attendance</a></li>
+        <li><a href="student-complaint.html" class="menu-btn active">Complaints</a></li>
+        <li><a href="student-outing.html" class="menu-btn">Outing</a></li>
+        <li><a href="student-parent.html" class="menu-btn">Parent</a></li>
+        <li><a href="student-enroll.html" class="menu-btn">Enroll Class & Roll No</a></li>
+        <li><a href="#" onclick="logout()" class="menu-btn">Logout</a></li>
+    </ul>
+</div>
+
+<!-- Main Content -->
+<div class="main-content">
+<header>
+    <h1>My Complaints</h1>
+</header>
+
+<!-- Complaint Form -->
+<div class="complaint-form">
+    <h3>Submit a New Complaint</h3>
+    <form id="complaintForm">
+        <textarea id="complaintText" class="complaint-textarea" placeholder="Type your complaint here..." required></textarea>
+        <button type="submit">Submit Complaint</button>
+    </form>
+</div>
+
+<!-- Complaint List -->
+<div class="complaint-list">
+    <h3>Your Complaints</h3>
+    <table id="complaint-table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Complaint</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr><td colspan="3">Loading...</td></tr>
+        </tbody>
+    </table>
+</div>
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+function logout() {
+    localStorage.removeItem("studentID");
+    window.location.href = "student-login.html";
+}
+
+const studentId = localStorage.getItem("studentID");
+const complaintForm = document.getElementById("complaintForm");
+const complaintTableBody = document.querySelector("#complaint-table tbody");
+
+/* ===== SUBMIT NEW COMPLAINT ===== */
+complaintForm.addEventListener("submit", e => {
+    e.preventDefault();
+    const text = document.getElementById("complaintText").value.trim();
+    if (!text) return;
+
+    const newComplaintRef = db.ref("complaints").push();
+    newComplaintRef.set({
+        studentId: studentId,
+        complaint: text,
+        status: "Pending",
+        date: new Date().toISOString().split("T")[0]
+    }).then(() => {
+        document.getElementById("complaintText").value = "";
+        alert("Complaint submitted successfully");
+    }).catch(err => alert(err.message));
+});
+
+/* ===== LOAD STUDENT COMPLAINTS ===== */
+db.ref("complaints").on("value", snap => {
+    complaintTableBody.innerHTML = "";
+    if (!snap.exists()) {
+        complaintTableBody.innerHTML = `<tr><td colspan="3">No complaints found</td></tr>`;
+        return;
+    }
+
+    let found = false;
+    snap.forEach(c => {
+        const data = c.val();
+        if (data.studentId === studentId) {
+            found = true;
+            complaintTableBody.innerHTML += `
+                <tr>
+                    <td>${data.date}</td>
+                    <td>${data.complaint}</td>
+                    <td>${data.status}</td>
+                </tr>
+            `;
+        }
+    });
+
+    if (!found) {
+        complaintTableBody.innerHTML = `<tr><td colspan="3">No complaints submitted yet</td></tr>`;
+    }
+});
+</script>
+
+</body>
+</html>

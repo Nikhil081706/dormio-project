@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Manage Students</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<!-- ===== SIDEBAR ===== -->
+<div class="sidebar">
+    <h2>Dormio</h2>
+    <ul>
+        <li><a href="dashboard.html" class="menu-btn">Dashboard</a></li>
+        <li><a href="manage-students.html" class="menu-btn active">Manage Students</a></li>
+        <li><a href="manage-parents.html" class="menu-btn">Manage Parents</a></li>
+        <li><a href="reports.html" class="menu-btn">Reports</a></li>
+        <li><a href="attendance.html" class="menu-btn">Attendance</a></li>
+        <li><a href="complaints.html" class="menu-btn">Complaints</a></li>
+        <li><a href="outing.html" class="menu-btn">Outing</a></li>
+        <li><a href="#" class="menu-btn" onclick="logout()">Logout</a></li>
+    </ul>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main-content">
+  <header>
+    <h1>Manage Students</h1>
+  </header>
+
+  <!-- TOP: ALL STUDENTS -->
+  <h2>All Students</h2>
+  <table border="1" width="100%" cellpadding="10">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Roll No</th>
+        <th>Class</th>
+        <th>Parent Name</th>
+        <th>Block</th>
+        <th>Room</th>
+        <th>Delete</th>
+      </tr>
+    </thead>
+    <tbody id="all-students-table"></tbody>
+  </table>
+
+  <br />
+
+  <!-- BOTTOM: UNALLOCATED STUDENTS -->
+  <h2>Unallocated Students</h2>
+  <table border="1" width="100%" cellpadding="10">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Roll No</th>
+        <th>Class</th>
+        <th>Parent Name</th>
+        <th>Block</th>
+        <th>Floor</th>
+        <th>Room</th>
+        <th>Allocate</th>
+      </tr>
+    </thead>
+    <tbody id="unallocated-table"></tbody>
+  </table>
+</div>
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+
+<script>
+function logout() {
+    localStorage.removeItem("userID");
+    window.location.href = "index.html";
+}
+
+function isAllocated(s) {
+    return s && s.block && s.room;
+}
+
+// Helper: get parent name from parentId stored in student
+function getParentName(parentsObj, parentId){
+    if (!parentsObj || !parentId) return "—";
+    return parentsObj[parentId] ? parentsObj[parentId].name || "—" : "—";
+}
+
+// Render students
+db.ref("students").on("value", snap => {
+    const allBody = document.getElementById("all-students-table");
+    const unallocBody = document.getElementById("unallocated-table");
+
+    allBody.innerHTML = "";
+    unallocBody.innerHTML = "";
+
+    if (!snap.exists()) return;
+
+    const students = snap.val();
+
+    db.ref("parents").once("value").then(parentSnap => {
+        const parents = parentSnap.exists() ? parentSnap.val() : {};
+
+        Object.entries(students).forEach(([id, s]) => {
+
+            const parentName = getParentName(parents, s.parentId);
+
+            allBody.innerHTML += `
+                <tr>
+                    <td>${s.name || "—"}</td>
+                    <td>${s.rollNo || "—"}</td>
+                    <td>${s.class || "—"}</td>
+                    <td>${parentName}</td>
+                    <td>${s.block || "—"}</td>
+                    <td>${s.room || "—"}</td>
+                    <td><button onclick="deleteStudent('${id}')">Delete</button></td>
+                </tr>
+            `;
+
+            if (!isAllocated(s)) {
+                unallocBody.innerHTML += `
+                    <tr id="row-${id}">
+                        <td>${s.name || "—"}</td>
+                        <td>${s.rollNo || "—"}</td>
+                        <td>${s.class || "—"}</td>
+                        <td>${parentName}</td>
+                        <td>
+                            <select id="block-${id}" onchange="onBlockChange('${id}')">
+                                <option value="">Select Block</option>
+                                <option value="BlockA">Block A</option>
+                                <option value="BlockB">Block B</option>
+                            </select>
+                        </td>
+                        <td>
+                            <select id="floor-${id}" onchange="onFloorChange('${id}')">
+                                <option value="">Select Floor</option>
+                                <option value="Floor1">Floor 1</option>
+                                <option value="Floor2">Floor 2</option>
+                                <option value="Floor3">Floor 3</option>
+                                <option value="Floor4">Floor 4</option>
+                            </select>
+                        </td>
+                        <td>
+                            <select id="room-${id}"><option value="">Select Room</option></select>
+                        </td>
+                        <td>
+                            <button onclick="allocate('${id}')">Allocate</button>
+                        </td>
+                    </tr>
+                `;
+            }
+        });
+    });
+});
+
+// Handle block/floor change
+function onBlockChange(id){
+    document.getElementById("floor-" + id).value = "";
+    document.getElementById("room-" + id).innerHTML = `<option value="">Select Room</option>`;
+}
+function onFloorChange(id){
+    const floorVal = document.getElementById("floor-" + id).value;
+    const roomSel = document.getElementById("room-" + id);
+    roomSel.innerHTML = `<option value="">Select Room</option>`;
+    if (!floorVal) return;
+    const floorNum = Number(floorVal.replace("Floor",""));
+    for(let n=floorNum*100+1; n<=floorNum*100+20; n++){
+        roomSel.innerHTML += `<option value="${n}">${n}</option>`;
+    }
+}
+
+// Allocate room
+function allocate(id){
+    const block = document.getElementById("block-"+id).value;
+    const floor  = document.getElementById("floor-"+id).value;
+    const room   = document.getElementById("room-"+id).value;
+    if(!block || !floor || !room){
+        alert("Please select block, floor and room before allocating.");
+        return;
+    }
+    db.ref("students/"+id).update({block, floor, room})
+      .then(()=>alert("Room allocated successfully."))
+      .catch(err=>alert(err.message));
+}
+
+// Delete student
+function deleteStudent(id){
+    if(!confirm("Delete this student?")) return;
+    db.ref("students/"+id).remove().catch(err=>console.error(err));
+}
+</script>
+
+</body>
+</html>
